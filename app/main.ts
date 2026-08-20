@@ -4,6 +4,7 @@ import type {
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
 import fs from "fs";
+import child_process from "child_process";
 
 async function main() {
   const [, , flag, prompt] = process.argv;
@@ -71,6 +72,23 @@ async function main() {
         },
       },
     },
+    {
+      type: "function",
+      function: {
+        name: "Bash",
+        description: "Execute a shell command",
+        parameters: {
+          type: "object",
+          required: ["command"],
+          properties: {
+            command: {
+              type: "string",
+              description: "The command to execute",
+            },
+          },
+        },
+      },
+    },
   ];
 
   while (true) {
@@ -119,6 +137,8 @@ async function main() {
         }
         fs.writeFileSync(args.file_path, args.content);
         result = "File written successfully";
+      } else if (functionName === "Bash") {
+        result = child_process.execSync(JSON.parse(args.command), { encoding: "utf8" });
       } else {
         throw new Error(`Unknown tool: ${functionName}`);
       }
