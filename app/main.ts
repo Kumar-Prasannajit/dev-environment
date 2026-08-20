@@ -50,6 +50,27 @@ async function main() {
         },
       },
     },
+    {
+      type: "function",
+      function: {
+        name: "Write",
+        description: "Write content to a file",
+        parameters: {
+          type: "object",
+          required: ["file_path", "content"],
+          properties: {
+            file_path: {
+              type: "string",
+              description: "The path of the file to write to",
+            },
+            content: {
+              type: "string",
+              description: "The content to write to the file",
+            },
+          },
+        },
+      },
+    },
   ];
 
   while (true) {
@@ -91,6 +112,13 @@ async function main() {
 
       if (functionName === "Read") {
         result = fs.readFileSync(args.file_path, "utf8");
+      } else if (functionName === "Write") {
+        //if file does not exist, create it else overwrite it
+        if (!fs.existsSync(args.file_path)) {
+          fs.writeFileSync(args.file_path, "");
+        }
+        fs.writeFileSync(args.file_path, args.content);
+        result = "File written successfully";
       } else {
         throw new Error(`Unknown tool: ${functionName}`);
       }
