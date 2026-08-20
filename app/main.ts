@@ -1,8 +1,13 @@
 import OpenAI from "openai";
+import type {
+  ChatCompletionMessageParam,
+  ChatCompletionTool,
+} from "openai/resources/chat/completions";
 import fs from "fs";
 
 async function main() {
   const [, , flag, prompt] = process.argv;
+
   const apiKey = process.env.OPENROUTER_API_KEY;
   const baseURL =
     process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1";
@@ -10,69 +15,97 @@ async function main() {
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is not set");
   }
+
   if (flag !== "-p" || !prompt) {
     throw new Error("error: -p flag is required");
   }
 
   const client = new OpenAI({
-    apiKey: apiKey,
-    baseURL: baseURL,
+    apiKey,
+    baseURL,
   });
 
-  const response = await client.chat.completions.create({
-    model: "anthropic/claude-haiku-4.5",
-    messages: [{ role: "user", content: prompt }],
-    tools: [
-      {
-        type: "function",
+  const messages: ChatCompletionMessageParam[] = [
+    {
+      role: "user",
+      content: prompt,
+    },
+  ];
 
-        function: {
-          name: "Read",
-
-          description: "Read and return the contents of a file",
-
-          parameters: {
-            type: "object",
-
-            properties: {
-              file_path: {
-                type: "string",
-
-                description: "The path to the file to read",
-              },
+  const tools: ChatCompletionTool[] = [
+    {
+      type: "function",
+      function: {
+        name: "Read",
+        description: "Read and return the contents of a file",
+        parameters: {
+          type: "object",
+          properties: {
+            file_path: {
+              type: "string",
+              description: "The path to the file to read",
             },
-
-            required: ["file_path"],
           },
+          required: ["file_path"],
         },
       },
-    ],
-  });
+    },
+  ];
 
-  if (!response.choices || response.choices.length === 0) {
-    throw new Error("no choices in response");
-  }
+  while (true) {
+    const response = await client.chat.completions.create({
+      model: "anthropic/claude-haiku-4.5",
+      messages,
+      tools,
+    });
 
-  const message = response.choices[0].message;
-  if (!message.tool_calls || message.tool_calls.length === 0) {
-    if (message.content) {
-      process.stdout.write(message.content);
+    const choice = response.choices?.[0];
+
+    if (!choice) {
+      throw new Error("no choices in response");
     }
-    return;
-  }
 
-  const tool_call = message.tool_calls[0];
-  if (tool_call.type !== "function") {
-    throw new Error("unsupported tool call type");
-  }
-  const functionName = tool_call.function.name;
-  const args = JSON.parse(tool_call.function.arguments);
+    const assistantMessage = choice.message;
 
-  if (functionName === "Read") {
-    const content = fs.readFileSync(args.file_path, "utf8");
-    process.stdout.write(content);
-    return;
+    // Store assistant response
+    messages.push(assistantMessage);
+
+    const toolCalls = assistantMessage.tool_calls;
+
+    // No tool calls => final answer
+    if (!toolCalls || toolCalls.length === 0) {
+      process.stdout.write(assistantMessage.content ?? "");
+      return;
+    }
+
+    // Execute every tool call
+    for (const toolCall of toolCalls) {
+      if (toolCall.type !== "function") {
+        continue;
+      }
+
+      const functionName = toolCall.function.name;
+      const args = JSON.parse(toolCall.function.arguments);
+
+      let result = "";
+
+      if (functionName === "Read") {
+        result = fs.readFileSync(args.file_path, "utf8");
+      } else {
+        throw new Error(`Unknown tool: ${functionName}`);
+      }
+
+      // Add tool result to conversation
+      messages.push({
+        role: "tool",
+        tool_call_id: toolCall.id,
+        content: result,
+      });
+    }
   }
 }
 
-main().catch((err) => console.error(err));
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
