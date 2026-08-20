@@ -138,7 +138,7 @@ async function main() {
         fs.writeFileSync(args.file_path, args.content);
         result = "File written successfully";
       } else if (functionName === "Bash") {
-        result = child_process.execSync(JSON.stringify(args.command), { encoding: "utf8" });
+        result = child_process.execSync(args.command, { encoding: "utf8" });
       } else {
         throw new Error(`Unknown tool: ${functionName}`);
       }
