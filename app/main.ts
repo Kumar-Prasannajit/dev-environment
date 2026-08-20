@@ -21,6 +21,29 @@ async function main() {
   const response = await client.chat.completions.create({
     model: "anthropic/claude-haiku-4.5",
     messages: [{ role: "user", content: prompt }],
+    tools: [
+      {
+        function: {
+          description: "Get the current weather for a location",
+          name: "get_weather",
+          parameters: {
+            properties: {
+              location: {
+                description: "City name",
+                type: "string",
+              },
+              unit: {
+                enum: ["celsius", "fahrenheit"],
+                type: "string",
+              },
+            },
+            required: ["location"],
+            type: "object",
+          },
+        },
+        type: "function",
+      },
+    ],
   });
 
   if (!response.choices || response.choices.length === 0) {
