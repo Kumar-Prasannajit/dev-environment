@@ -54,7 +54,14 @@ async function main() {
   }
 
   const message = response.choices[0].message;
-  const tool_call = message.tool_calls![0];
+  if (!message.tool_calls || message.tool_calls.length === 0) {
+    if (message.content) {
+      process.stdout.write(message.content);
+    }
+    return;
+  }
+
+  const tool_call = message.tool_calls[0];
   if (tool_call.type !== "function") {
     throw new Error("unsupported tool call type");
   }
@@ -66,12 +73,6 @@ async function main() {
     process.stdout.write(content);
     return;
   }
-  // You can use print statements as follows for debugging, they'll be visible when running tests.
-  console.error("Logs from your program will appear here!");
-  console.log(message.content);
-
-  // TODO: Uncomment the lines below to pass the first stage
-  console.log(response.choices[0].message.content);
 }
 
 main().catch((err) => console.error(err));
