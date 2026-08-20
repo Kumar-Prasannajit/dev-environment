@@ -55,6 +55,9 @@ async function main() {
 
   const message = response.choices[0].message;
   const tool_call = message.tool_calls![0];
+  if (tool_call.type !== "function") {
+    throw new Error("unsupported tool call type");
+  }
   const functionName = tool_call.function.name;
   const args = JSON.parse(tool_call.function.arguments);
 
