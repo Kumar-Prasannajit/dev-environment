@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import fs from "fs";
 
 async function main() {
   const [, , flag, prompt] = process.argv;
@@ -23,25 +24,27 @@ async function main() {
     messages: [{ role: "user", content: prompt }],
     tools: [
       {
+        type: "function",
+
         function: {
-          description: "Get the current weather for a location",
-          name: "get_weather",
+          name: "Read",
+
+          description: "Read and return the contents of a file",
+
           parameters: {
+            type: "object",
+
             properties: {
-              location: {
-                description: "City name",
+              file_path: {
                 type: "string",
-              },
-              unit: {
-                enum: ["celsius", "fahrenheit"],
-                type: "string",
+
+                description: "The path to the file to read",
               },
             },
-            required: ["location"],
-            type: "object",
+
+            required: ["file_path"],
           },
         },
-        type: "function",
       },
     ],
   });
@@ -50,11 +53,22 @@ async function main() {
     throw new Error("no choices in response");
   }
 
+  const message = response.choices[0].message;
+  const tool_call = message.tool_calls![0];
+  const functionName = tool_call.function.name;
+  const args = JSON.parse(tool_call.function.arguments);
+
+  if (functionName === "Read") {
+    const content = fs.readFileSync(args.file_path, "utf8");
+    process.stdout.write(content);
+    return;
+  }
   // You can use print statements as follows for debugging, they'll be visible when running tests.
   console.error("Logs from your program will appear here!");
+  console.log(message.content);
 
   // TODO: Uncomment the lines below to pass the first stage
   console.log(response.choices[0].message.content);
 }
 
-main();
+main().catch((err) => console.error(err));
